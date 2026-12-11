@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<title>شات</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#f2f3f6; --panel:#ffffff; --text:#111827; --muted:#6b7280;
+    --accent:#2563eb; --border:#e5e7eb; --bubble:#ffffff;
+    --user-bubble:#2563eb; --user-text:#ffffff; --danger:#dc2626;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0e1014; --panel:#151a21; --text:#e9ecf1; --muted:#98a1ad;
+      --accent:#4d84ff; --border:#252c36; --bubble:#1b212a;
+      --user-bubble:#2f6bff; --user-text:#ffffff; --danger:#f87171;
+    }
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0;background:var(--bg);color:var(--text);
+    font-family:'Cairo',system-ui,-apple-system,'Segoe UI',Tahoma,Arial,sans-serif;
+    -webkit-text-size-adjust:100%;
+  }
+  .app{display:flex;flex-direction:column;height:100dvh;max-width:760px;margin:0 auto;background:var(--panel)}
+  .topbar{
+    display:flex;align-items:center;justify-content:space-between;gap:8px;
+    padding:calc(10px + env(safe-area-inset-top)) 14px 10px;
+    border-bottom:1px solid var(--border);background:var(--panel);
+  }
+  .brand{display:flex;align-items:center;gap:9px}
+  .brand h1{font-size:18px;margin:0;font-weight:700}
+  .brand .dot{width:9px;height:9px;border-radius:50%;background:#22c55e;box-shadow:0 0 0 4px rgba(34,197,94,.15)}
+  .actions{display:flex;gap:6px}
+  .icon-btn{
+    width:38px;height:38px;border-radius:50%;border:0;background:transparent;color:var(--text);
+    font-size:17px;line-height:1;display:grid;place-items:center;cursor:pointer;
+  }
+  .icon-btn:active{background:var(--border)}
+  .chat{
+    flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;
+    padding:16px 14px 10px;display:flex;flex-direction:column;gap:10px;
+  }
+  .msg{
+    max-width:85%;padding:9px 13px;border-radius:16px;font-size:15px;line-height:1.8;
+    white-space:pre-wrap;overflow-wrap:anywhere;
+  }
+  .msg.user{align-self:flex-end;background:var(--user-bubble);color:var(--user-text);border-bottom-right-radius:6px}
+  .msg.bot{align-self:flex-start;background:var(--bubble);border:1px solid var(--border);border-bottom-left-radius:6px}
+  .msg.err{align-self:center;background:transparent;border:1px dashed var(--danger);color:var(--danger);font-size:13px;max-width:100%}
+  .typing{align-self:flex-start;display:flex;gap:4px;padding:14px 16px;background:var(--bubble);border:1px solid var(--border);border-radius:16px;border-bottom-left-radius:6px}
+  .typing i{width:7px;height:7px;border-radius:50%;background:var(--muted);animation:bounce 1.2s infinite}
+  .typing i:nth-child(2){animation-delay:.15s}
+  .typing i:nth-child(3){animation-delay:.3s}
+  @keyframes bounce{0%,80%,100%{opacity:.35;transform:translateY(0)}40%{opacity:1;transform:translateY(-4px)}}
+  .empty{align-self:center;text-align:center;color:var(--muted);font-size:14px;padding:28px 10px;line-height:2}
+  .empty button{
+    margin-top:6px;border:0;border-radius:12px;padding:10px 18px;font:inherit;font-weight:600;
+    background:var(--accent);color:#fff;cursor:pointer;
+  }
+  .composer{
+    display:flex;gap:8px;align-items:flex-end;
+    padding:10px 12px calc(10px + env(safe-area-inset-bottom));
+    border-top:1px solid var(--border);background:var(--panel);
+  }
+  .composer textarea{
+    flex:1;resize:none;max-height:140px;min-height:44px;
+    border:1px solid var(--border);border-radius:22px;padding:11px 15px;
+    font:inherit;font-size:15px;line-height:1.5;background:var(--bg);color:var(--text);outline:none;
+  }
+  .composer textarea:focus{border-color:var(--accent)}
+  .send-btn{
+    width:44px;height:44px;flex:0 0 auto;border:0;border-radius:50%;
+    background:var(--accent);color:#fff;display:grid;place-items:center;cursor:pointer;
+  }
+  .send-btn:disabled{opacity:.45}
+  .send-btn svg{width:20px;height:20px;transform:scaleX(-1)}
+  .modal{
+    position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;
+    padding:16px;background:rgba(0,0,0,.45);
+  }
+  .modal.hidden{display:none}
+  .sheet{
+    width:100%;max-width:460px;max-height:88dvh;overflow:auto;
+    background:var(--panel);color:var(--text);border-radius:18px;padding:18px;
+    box-shadow:0 20px 50px rgba(0,0,0,.25);
+  }
+  .sheet h2{font-size:17px;margin:0 0 4px}
+  .sheet p.hint{font-size:12.5px;color:var(--muted);line-height:1.8;margin:0 0 14px}
+  .field{margin-bottom:14px}
+  .field label{display:block;font-size:13.5px;font-weight:600;margin-bottom:6px}
+  .field .row{display:flex;gap:8px}
+  .field input,.field select{
+    width:100%;border:1px solid var(--border);border-radius:12px;padding:11px 12px;
+    font:inherit;font-size:14px;background:var(--bg);color:var(--text);outline:none;
+  }
+  .field input:focus,.field select:focus{border-color:var(--accent)}
+  .mini{
+    flex:0 0 auto;border:1px solid var(--border);background:var(--bg);color:var(--text);
+    border-radius:12px;padding:0 12px;font:inherit;font-size:13px;cursor:pointer;
+  }
+  .btn{
+    width:100%;border:0;border-radius:13px;padding:13px;font:inherit;font-size:15px;font-weight:700;
+    cursor:pointer;
+  }
+  .btn.primary{background:var(--accent);color:#fff}
+  .btn.ghost{background:transparent;color:var(--muted);font-weight:600;font-size:13.5px;padding:10px;margin-top:4px}
+  .btn.danger{background:transparent;color:var(--danger);font-weight:600;font-size:13.5px;padding:10px}
+  .link{display:inline-block;margin-top:2px;font-size:13px;color:var(--accent);text-decoration:none}
+  .toast{
+    position:fixed;bottom:calc(84px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);
+    background:#111827;color:#fff;font-size:13px;padding:10px 16px;border-radius:20px;z-index:40;
+    opacity:0;pointer-events:none;transition:opacity .2s;
+  }
+  .toast.show{opacity:1}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand"><span class="dot"></span><h1>شات</h1></div>
+    <div class="actions">
+      <button id="clearBtn" class="icon-btn" aria-label="مسح المحادثة" title="مسح المحادثة">&#128465;</button>
+      <button id="settingsBtn" class="icon-btn" aria-label="الإعدادات" title="الإعدادات">&#9881;</button>
+    </div>
+  </header>
+
+  <main id="chat" class="chat"></main>
+
+  <form id="composer" class="composer">
+    <textarea id="input" rows="1" placeholder="اكتب رسالتك..." autocomplete="off"></textarea>
+    <button id="sendBtn" class="send-btn" type="submit" aria-label="إرسال">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/></svg>
+    </button>
+  </form>
+</div>
+
+<div id="settingsModal" class="modal hidden">
+  <div class="sheet">
+    <h2>الإعدادات</h2>
+    <p class="hint">المفتاح بيتحفظ في المتصفح ده بس (على جهازك)، ومش بيتبعت لحد غير جوجل وقت الإرسال. مفيش أي مفتاح مكتوب في كود التطبيق.</p>
+
+    <div class="field">
+      <label for="keyInput">مفتاح Gemini API</label>
+      <div class="row">
+        <input id="keyInput" type="password" placeholder="AIza..." autocomplete="off" spellcheck="false">
+        <button id="toggleKey" type="button" class="mini">إظهار</button>
+      </div>
+      <a class="link" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">هات مفتاح مجاني من Google AI Studio</a>
+    </div>
+
+    <div class="field">
+      <label for="modelSelect">الموديل</label>
+      <select id="modelSelect"></select>
+    </div>
+
+    <button id="saveSettings" type="button" class="btn primary">حفظ</button>
+    <button id="forgetKey" type="button" class="btn danger">مسح المفتاح من المتصفح</button>
+    <button id="closeSettings" type="button" class="btn ghost">إغلاق</button>
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  var LS_KEY = 'chatapp.apikey.v1';
+  var LS_MODEL = 'chatapp.model.v1';
+  var LS_MSGS = 'chatapp.messages.v1';
+  var LS_MODELS = 'chatapp.models.v1';
+
+  var API_BASE = 'https://generativelanguage.googleapis.com/v1beta';
+
+  var DEFAULT_MODELS = [
+    { id: 'gemini-3.8-flash', label: 'Gemini 3.8 Flash (مستحسن)' },
+    { id: 'gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash-Lite (أسرع)' },
+    { id: 'gemini-3.1-flash-lite', label: 'Gemini 3.1 Flash-Lite' }
+  ];
+
+  var SYSTEM_PROMPT =
+    'انت مساعد ذكي ودود. بترد بالعربي (بالعامية المصرية لو المستخدم بيكلمك بالعامية) ' +
+    'بطريقة بسيطة ومباشرة، وردودك مختصرة ومفيدة. لو السؤال محتاج تفصيل، نظّم الرد بنقط.';
+
+  var el = {
+    chat: document.getElementById('chat'),
+    composer: document.getElementById('composer'),
+    input: document.getElementById('input'),
+    sendBtn: document.getElementById('sendBtn'),
+    settingsBtn: document.getElementById('settingsBtn'),
+    clearBtn: document.getElementById('clearBtn'),
+    modal: document.getElementById('settingsModal'),
+    keyInput: document.getElementById('keyInput'),
+    toggleKey: document.getElementById('toggleKey'),
+    modelSelect: document.getElementById('modelSelect'),
+    saveSettings: document.getElementById('saveSettings'),
+    forgetKey: document.getElementById('forgetKey'),
+    closeSettings: document.getElementById('closeSettings'),
+    toast: document.getElementById('toast')
+  };
+
+  var state = {
+    messages: [],
+    apiKey: '',
+    model: DEFAULT_MODELS[0].id,
+    models: DEFAULT_MODELS.slice(),
+    busy: false
+  };
+
+  function store(key, value) {
+    try { localStorage.setItem(key, value); } catch (e) { /* التخزين متقفل */ }
+  }
+  function read(key) {
+    try { return localStorage.getItem(key); } catch (e) { return null; }
+  }
+
+  function loadState() {
+    state.apiKey = read(LS_KEY) || '';
+    var savedModel = read(LS_MODEL);
+    if (savedModel) state.model = savedModel;
+    try {
+      var savedMsgs = JSON.parse(read(LS_MSGS) || '[]');
+      if (Array.isArray(savedMsgs)) {
+        state.messages = savedMsgs.filter(function (m) {
+          return m && (m.role === 'user' || m.role === 'model') && typeof m.text === 'string';
+        });
+      }
+    } catch (e) { state.messages = []; }
+    try {
+      var savedModels = JSON.parse(read(LS_MODELS) || 'null');
+      if (Array.isArray(savedModels) && savedModels.length) state.models = savedModels;
+    } catch (e) { /* استخدم القائمة الافتراضية */ }
+  }
+
+  function saveMessages() { store(LS_MSGS, JSON.stringify(state.messages)); }
+
+  function toast(text) {
+    el.toast.textContent = text;
+    el.toast.classList.add('show');
+    clearTimeout(toast._t);
+    toast._t = setTimeout(function () { el.toast.classList.remove('show'); }, 2200);
+  }
+
+  function scrollDown() {
+    requestAnimationFrame(function () { el.chat.scrollTop = el.chat.scrollHeight; });
+  }
+
+  function bubble(role, text) {
+    var d = document.createElement('div');
+    d.className = 'msg ' + (role === 'user' ? 'user' : 'bot');
+    d.textContent = text;
+    return d;
+  }
+
+  function render() {
+    el.chat.innerHTML = '';
+
+    if (!state.messages.length) {
+      var empty = document.createElement('div');
+      empty.className = 'empty';
+      if (!state.apiKey) {
+        empty.textContent = 'ابدأ بحط مفتاح Gemini بتاعك من الإعدادات، وبعدها اكتب أول رسالة.';
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = 'افتح الإعدادات';
+        b.addEventListener('click', openSettings);
+        empty.appendChild(document.createElement('br'));
+        empty.appendChild(b);
+      } else {
+        empty.textContent = 'اكتب رسالتك تحت وهتلاقي الرد هنا.';
+      }
+      el.chat.appendChild(empty);
+    } else {
+      state.messages.forEach(function (m) {
+        el.chat.appendChild(bubble(m.role, m.text));
+      });
+    }
+    scrollDown();
+  }
+
+  function showTyping() {
+    var t = document.createElement('div');
+    t.className = 'typing';
+    t.id = 'typing';
+    t.innerHTML = '<i></i><i></i><i></i>';
+    el.chat.appendChild(t);
+    scrollDown();
+  }
+  function hideTyping() {
+    var t = document.getElementById('typing');
+    if (t) t.remove();
+  }
+  function showError(text) {
+    var d = document.createElement('div');
+    d.className = 'msg err';
+    d.textContent = text;
+    el.chat.appendChild(d);
+    scrollDown();
+  }
+
+  function apiErrorMessage(status, apiMessage) {
+    var m = String(apiMessage || '');
+    if (status === 400 && /api key|API_KEY_INVALID/i.test(m)) {
+      return 'المفتاح غلط أو مش صالح. راجع المفتاح من الإعدادات.';
+    }
+    if (status === 403) {
+      return 'المفتاح مش مسموح له يستخدم الموديل ده، أو الحساب فيه مشكلة. جرّب موديل تاني من الإعدادات.';
+    }
+    if (status === 429) {
+      return 'الحد المجاني خلص مؤقتًا. استنى شوية وجرب تاني، أو جرّب موديل أسرع من الإعدادات.';
+    }
+    if (status === 404) {
+      return 'الموديل ده مش متاح لحسابك. اختار موديل تاني من الإعدادات.';
+    }
+    if (m) return 'حصل خطأ (' + status + '): ' + m;
+    return 'حصل خطأ (' + status + '). جرب تاني.';
+  }
+
+  function buildContents() {
+    var history = state.messages.slice(-40);
+    return history.map(function (m) {
+      return { role: m.role === 'user' ? 'user' : 'model', parts: [{ text: m.text }] };
+    });
+  }
+
+  function extractText(data) {
+    var cands = (data && data.candidates) || [];
+    if (!cands.length) {
+      var blocked = data && data.promptFeedback && data.promptFeedback.blockReason;
+      if (blocked) return { error: 'الطلب اترفض لأسباب أمان (' + blocked + '). جرّب تصيغ السؤال بطريقة تانية.' };
+      return { error: 'مفيش رد رجع من الموديل. جرب تاني.' };
+    }
+    var parts = (cands[0].content && cands[0].content.parts) || [];
+    var out = '';
+    parts.forEach(function (p) {
+      if (p && typeof p.text === 'string' && p.thought !== true) out += p.text;
+    });
+    if (!out.trim()) {
+      var reason = cands[0].finishReason;
+      if (reason && reason !== 'STOP') return { error: 'الرد وقف قبل ما يخلص (' + reason + '). جرب تاني.' };
+      return { error: 'الرد رجع فاضي. جرب تاني.' };
+    }
+    return { text: out.trim() };
+  }
+
+  function callGemini() {
+    var url = API_BASE + '/models/' + encodeURIComponent(state.model) + ':generateContent';
+    var body = {
+      systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
+      contents: buildContents()
+    };
+    var controller = ('AbortController' in window) ? new AbortController() : null;
+    var timer = controller ? setTimeout(function () { controller.abort(); }, 90000) : null;
+
+    return fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': state.apiKey },
+      body: JSON.stringify(body),
+      signal: controller ? controller.signal : undefined
+    }).then(function (res) {
+      if (timer) clearTimeout(timer);
+      return res.text().then(function (raw) {
+        var data = null;
+        try { data = raw ? JSON.parse(raw) : null; } catch (e) { data = null; }
+        if (!res.ok) {
+          var msg = data && data.error && data.error.message;
+          throw new Error(apiErrorMessage(res.status, msg));
+        }
+        if (!data) throw new Error('رد غير مفهوم من السيرفر. جرب تاني.');
+        var parsed = extractText(data);
+        if (parsed.error) throw new Error(parsed.error);
+        return parsed.text;
+      });
+    }).catch(function (err) {
+      if (timer) clearTimeout(timer);
+      if (err && err.name === 'AbortError') throw new Error('الطلب خد وقت طويل واتلغى. جرب تاني.');
+      if (err instanceof TypeError) throw new Error('مش قادر أوصل للسيرفر. اتأكد من النت وجرب تاني.');
+      throw err;
+    });
+  }
+
+  function send() {
+    var text = el.input.value.trim();
+    if (!text || state.busy) return;
+
+    if (!state.apiKey) {
+      openSettings();
+      toast('حط مفتاح Gemini الأول');
+      return;
+    }
+
+    state.messages.push({ role: 'user', text: text, ts: Date.now() });
+    saveMessages();
+    el.input.value = '';
+    el.input.style.height = 'auto';
+    state.busy = true;
+    el.sendBtn.disabled = true;
+    render();
+    showTyping();
+
+    callGemini().then(function (reply) {
+      hideTyping();
+      state.messages.push({ role: 'model', text: reply, ts: Date.now() });
+      saveMessages();
+      state.busy = false;
+      el.sendBtn.disabled = false;
+      render();
+    }).catch(function (err) {
+      hideTyping();
+      state.busy = false;
+      el.sendBtn.disabled = false;
+      render();
+      showError(err && err.message ? err.message : 'حصل خطأ غير متوقع. جرب تاني.');
+    });
+  }
+
+  /* ---------- الإعدادات ---------- */
+
+  function fillModelSelect() {
+    el.modelSelect.innerHTML = '';
+    var seen = {};
+    state.models.forEach(function (m) {
+      if (seen[m.id]) return;
+      seen[m.id] = true;
+      var o = document.createElement('option');
+      o.value = m.id;
+      o.textContent = m.label || m.id;
+      if (m.id === state.model) o.selected = true;
+      el.modelSelect.appendChild(o);
+    });
+  }
+
+  function openSettings() {
+    el.keyInput.value = state.apiKey;
+    el.keyInput.type = 'password';
+    el.toggleKey.textContent = 'إظهار';
+    fillModelSelect();
+    el.modal.classList.remove('hidden');
+  }
+  function closeSettings() { el.modal.classList.add('hidden'); }
+
+  function isTextModel(name) {
+    var n = name.toLowerCase();
+    if (!/^gemini-/.test(n)) return false;
+    if (/(image|tts|live|transcribe|embedding|audio|robotics|omni|veo|imagen|gemma)/.test(n)) return false;
+    return /(flash|pro)/.test(n);
+  }
+
+  function refreshModels() {
+    if (!state.apiKey) return;
+    fetch(API_BASE + '/models?pageSize=200', {
+      headers: { 'x-goog-api-key': state.apiKey }
+    }).then(function (res) {
+      if (!res.ok) return null;
+      return res.json();
+    }).then(function (data) {
+      if (!data || !Array.isArray(data.models)) return;
+      var found = [];
+      data.models.forEach(function (m) {
+        var name = String(m.name || '').replace(/^models\//, '');
+        if (!name || !isTextModel(name)) return;
+        var methods = m.supportedGenerationMethods || [];
+        if (methods.length && methods.indexOf('generateContent') === -1) return;
+        found.push({ id: name, label: m.displayName ? name + ' — ' + m.displayName : name });
+      });
+      if (!found.length) return;
+      var merged = DEFAULT_MODELS.slice();
+      found.forEach(function (f) {
+        if (!merged.some(function (x) { return x.id === f.id; })) merged.push(f);
+      });
+      state.models = merged;
+      store(LS_MODELS, JSON.stringify(merged));
+      fillModelSelect();
+    }).catch(function () { /* نسيب القائمة الحالية زي ما هي */ });
+  }
+
+  function saveSettings() {
+    var key = el.keyInput.value.trim();
+    var model = el.modelSelect.value || DEFAULT_MODELS[0].id;
+    if (!key) {
+      toast('اكتب المفتاح الأول');
+      return;
+    }
+    state.apiKey = key;
+    state.model = model;
+    store(LS_KEY, key);
+    store(LS_MODEL, model);
+    closeSettings();
+    toast('اتحفظ');
+    render();
+    refreshModels();
+  }
+
+  el.settingsBtn.addEventListener('click', openSettings);
+  el.closeSettings.addEventListener('click', closeSettings);
+  el.modal.addEventListener('click', function (e) {
+    if (e.target === el.modal) closeSettings();
+  });
+  el.toggleKey.addEventListener('click', function () {
+    var showing = el.keyInput.type === 'text';
+    el.keyInput.type = showing ? 'password' : 'text';
+    el.toggleKey.textContent = showing ? 'إظهار' : 'إخفاء';
+  });
+  el.saveSettings.addEventListener('click', saveSettings);
+  el.forgetKey.addEventListener('click', function () {
+    state.apiKey = '';
+    try { localStorage.removeItem(LS_KEY); } catch (e) {}
+    el.keyInput.value = '';
+    toast('المفتاح اتمسح من المتصفح');
+    render();
+  });
+
+  el.clearBtn.addEventListener('click', function () {
+    if (!state.messages.length) { toast('المحادثة فاضية'); return; }
+    if (!window.confirm('متأكد إنك عايز تمسح المحادثة كلها؟')) return;
+    state.messages = [];
+    saveMessages();
+    render();
+    toast('المحادثة اتمسحت');
+  });
+
+  el.composer.addEventListener('submit', function (e) {
+    e.preventDefault();
+    send();
+  });
+
+  el.input.addEventListener('input', function () {
+    el.input.style.height = 'auto';
+    el.input.style.height = Math.min(el.input.scrollHeight, 140) + 'px';
+  });
+
+  el.input.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      send();
+    }
+  });
+
+  loadState();
+  render();
+})();
+</script>
+</body>
+</html>
